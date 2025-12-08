@@ -13,13 +13,23 @@ class ArticleController extends Controller
      */
     public function index(Request $request)
     {
-        
-        $query = Article::with('author')->withCount('comments')->orderBy('created_at', 'desc');
+        // if performance_test is set, bypass cache to measure real behavior
+        $bypassCache = $request->has('performance_test');
 
-        
+        // build a cache key based on full request params (page, search, etc.)
+        $cacheKey = 'articles.index:' . md5($request->fullUrl());
+
+        if (!$bypassCache) {
+            $cached = Cache::get($cacheKey);
+            if ($cached !== null) {
+                return response()->json($cached);
+            }
+        }
+
+        $query = Article::with('author')->withCount('comments')->orderBy('created_at', 'desc');
         $articles = $query->get();
 
-        $articles = $articles->map(function ($article) use ($request) {
+        $result = $articles->map(function ($article) use ($request) {
             if ($request->has('performance_test')) {
                 usleep(30000);
             }
@@ -27,7 +37,7 @@ class ArticleController extends Controller
             // build image variants if image_path present
             $image = null;
             if (!empty($article->image_path)) {
-                $base = $article->image_path; // expected like 'images/xxxxx_large.jpg' or 'images/xxxxx_original.jpg'
+                $base = $article->image_path;
                 $info = pathinfo($base);
                 $name = preg_replace('/_(original|large|medium|thumb)$/', '', $info['filename']);
                 $ext = $info['extension'] ?? 'jpg';
@@ -51,9 +61,19 @@ class ArticleController extends Controller
                 'created_at' => $article->created_at,
                 'image' => $image,
             ];
-        });
+        })->all();
 
-        return response()->json($articles);
+        // store cache for 60s and record the key for later invalidation
+        if (!$bypassCache) {
+            Cache::put($cacheKey, $result, 60);
+            $keys = Cache::get('articles.index.keys', []);
+            if (!in_array($cacheKey, $keys, true)) {
+                $keys[] = $cacheKey;
+                Cache::put('articles.index.keys', $keys, 3600);
+            }
+        }
+
+        return response()->json($result);
     }
 
     /**
@@ -134,6 +154,8 @@ class ArticleController extends Controller
             'published_at' => now(),
         ]);
 
+        $this->invalidateArticleCaches();
+
         return response()->json($article, 201);
     }
 
@@ -149,7 +171,13 @@ class ArticleController extends Controller
             'content' => 'sometimes|required',
         ]);
 
+        
+
         $article->update($validated);
+
+        $this->invalidateArticleCaches();
+
+        
 
         return response()->json($article);
     }
@@ -162,7 +190,21 @@ class ArticleController extends Controller
         $article = Article::findOrFail($id);
         $article->delete();
 
+        $this->invalidateArticleCaches();
+
         return response()->json(['message' => 'Article deleted successfully']);
+    }
+
+    protected function invalidateArticleCaches()
+    {
+        // remove tracked article list keys
+        $keys = Cache::pull('articles.index.keys', []);
+        foreach ($keys as $k) {
+            Cache::forget($k);
+        }
+
+        // also clear stats cache
+        Cache::forget('stats.index');
     }
 }
 

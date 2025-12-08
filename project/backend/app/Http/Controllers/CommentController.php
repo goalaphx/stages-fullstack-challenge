@@ -49,7 +49,7 @@ class CommentController extends Controller
         $comment->delete();
 
         $remainingComments = Comment::where('article_id', $articleId)->get();
-        $firstComment = $remainingComments[0];
+        $firstComment = $remainingComments->isNotEmpty() ? $remainingComments[0] : null;
 
         return response()->json([
             'message' => 'Comment deleted successfully',
@@ -57,7 +57,6 @@ class CommentController extends Controller
             'first_remaining' => $firstComment,
         ]);
     }
-
     /**
      * Update a comment.
      */

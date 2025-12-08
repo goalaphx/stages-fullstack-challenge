@@ -66,30 +66,32 @@ class ArticleController extends Controller
      */
 
     // BUG 1 : SQL Injection vulnerability fixed by using Eloquent query builder with bindings
+   
+// SEC-002
+
+    // Use Eloquent bindings to prevent SQL injection
     public function search(Request $request)
     {
-        $query = $request->input('q');
-
-        if (!$query) {
+        $query = trim((string) $request->input('q', ''));
+        if ($query === '') {
             return response()->json([]);
         }
 
-        // Use Eloquent with bindings (prevents SQL injection) and search title/content
-        $articles = Article::where('title', 'LIKE', "%{$query}%")
+        if (mb_strlen($query) > 200) {
+            $query = mb_substr($query, 0, 200);
+        }
+
+        $articles = Article::with('author')
+            ->where('title', 'LIKE', "%{$query}%")
             ->orWhere('content', 'LIKE', "%{$query}%")
+            ->orderBy('published_at', 'desc')
+            ->limit(50)
             ->get();
 
-        $results = $articles->map(function ($article) {
-            return [
-                'id' => $article->id,
-                'title' => $article->title,
-                'content' => substr($article->content, 0, 200),
-                'published_at' => $article->published_at,
-            ];
-        });
-
-        return response()->json($results);
+        return response()->json($articles);
     }
+
+
     /**
      * Store a newly created article.
      */

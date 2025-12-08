@@ -37,7 +37,7 @@ class ArticleController extends Controller
             // build image variants if image_path present
             $image = null;
             if (!empty($article->image_path)) {
-                $base = $article->image_path;
+                $base = $article->image_path; // expected like 'images/xxxxx_large.jpg' or 'images/xxxxx_original.jpg'
                 $info = pathinfo($base);
                 $name = preg_replace('/_(original|large|medium|thumb)$/', '', $info['filename']);
                 $ext = $info['extension'] ?? 'jpg';

@@ -13,19 +13,23 @@ class ArticleController extends Controller
      */
     public function index(Request $request)
     {
-        $articles = Article::all();
+        
+        $query = Article::with('author')->withCount('comments')->orderBy('created_at', 'desc');
+
+        
+        $articles = $query->get();
 
         $articles = $articles->map(function ($article) use ($request) {
             if ($request->has('performance_test')) {
-                usleep(30000); // 30ms par article pour simuler le coût du N+1
+                usleep(30000); 
             }
 
             return [
                 'id' => $article->id,
                 'title' => $article->title,
                 'content' => substr($article->content, 0, 200) . '...',
-                'author' => $article->author->name,
-                'comments_count' => $article->comments->count(),
+                'author' => $article->author->name ?? null,
+                'comments_count' => $article->comments_count,
                 'published_at' => $article->published_at,
                 'created_at' => $article->created_at,
             ];

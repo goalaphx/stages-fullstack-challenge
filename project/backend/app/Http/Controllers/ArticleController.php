@@ -21,7 +21,24 @@ class ArticleController extends Controller
 
         $articles = $articles->map(function ($article) use ($request) {
             if ($request->has('performance_test')) {
-                usleep(30000); 
+                usleep(30000);
+            }
+
+            // build image variants if image_path present
+            $image = null;
+            if (!empty($article->image_path)) {
+                $base = $article->image_path; // expected like 'images/xxxxx_large.jpg' or 'images/xxxxx_original.jpg'
+                $info = pathinfo($base);
+                $name = preg_replace('/_(original|large|medium|thumb)$/', '', $info['filename']);
+                $ext = $info['extension'] ?? 'jpg';
+                $image = [
+                    'large' => "/storage/images/{$name}_large.{$ext}",
+                    'medium' => "/storage/images/{$name}_medium.{$ext}",
+                    'thumb' => "/storage/images/{$name}_thumb.{$ext}",
+                    'large_webp' => "/storage/images/{$name}_large.webp",
+                    'medium_webp' => "/storage/images/{$name}_medium.webp",
+                    'thumb_webp' => "/storage/images/{$name}_thumb.webp",
+                ];
             }
 
             return [
@@ -32,6 +49,7 @@ class ArticleController extends Controller
                 'comments_count' => $article->comments_count,
                 'published_at' => $article->published_at,
                 'created_at' => $article->created_at,
+                'image' => $image,
             ];
         });
 

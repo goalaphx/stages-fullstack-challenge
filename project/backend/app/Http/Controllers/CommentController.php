@@ -32,6 +32,7 @@ class CommentController extends Controller
             'content' => 'required|string',
         ]);
 
+        $validated['content'] = strip_tags($validated['content']);
         $comment = Comment::create($validated);
         $comment->load('user');
 

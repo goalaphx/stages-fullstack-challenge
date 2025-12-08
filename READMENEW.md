@@ -23,7 +23,7 @@ Sans accès à un fork personnel ou à un repository d'équipe, créer des PR é
 
 ### Preuves des contraintes
 
-![Erreur fork privé](src1.jpg)
+![Erreur fork privé](scrn1.jpg)
 
 ![Erreur accès PR](scrn2.jpg)
 
